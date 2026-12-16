@@ -1,5 +1,6 @@
 name: Build RTL9617C Firmware
 
+# 借鉴 Actions-OpenWrt-AN758X 的编译流程：先在 /workdir 拉取源码，
 # 缓存 host/tool 与 dl，工具链编完立即存缓存，失败聚合并保留日志，
 # 固件按机型滚动发布 Release。
 env:
@@ -30,52 +31,47 @@ on:
         default: true
         type: boolean
       dev_tyfza1:
-        description: "☑ TYFZA1-2.5G"
+        description: "☐ TYFZA1-2.5G"
         required: false
         default: false
         type: boolean
       dev_tyfca1_2p5g:
-        description: "☑ TYFCA1-2.5G"
+        description: "☐ TYFCA1-2.5G"
         required: false
         default: false
         type: boolean
       dev_pt1500_h10:
-        description: "☑ PT1500-H10-2.5G"
+        description: "☐ PT1500-H10-2.5G"
         required: false
         default: false
         type: boolean
       dev_pt1500_h01:
-        description: "☑ PT1500-H01-2.5G"
+        description: "☐ PT1500-H01-2.5G"
         required: false
         default: false
         type: boolean
       dev_pt1570_h10_cu:
-        description: "☑ PT1570-H10-CU-2.5G"
-        required: false
-        default: false
-        type: boolean
-      dev_pt1570_h10_ct:
-        description: "☑ PT1570-H10-CT-2.5G"
+        description: "☐ PT1570-H10-CU-2.5G"
         required: false
         default: false
         type: boolean
       dev_pt1570_r10:
-        description: "☑ PT1570-R10-4GE"
+        description: "☐ PT1570-R10-4GE"
         required: false
         default: false
         type: boolean
       dev_tyfza1_4ge:
-        description: "☑ TYFZA1-4GE"
+        description: "☐ TYFZA1-4GE"
         required: false
         default: false
         type: boolean
       dev_tyfza1_2p5g_asic:
-        description: "☑ TYFZA1-2.5G-ASIC"
+        description: "☐ TYFZA1-2.5G-ASIC"
         required: false
         default: false
         type: boolean
       dev_tyfza1_4ge_asic:
-        description: "☑ TYFZA1-4GE-ASIC"
+        description: "☐ TYFZA1-4GE-ASIC"
         required: false
         default: false
         type: boolean
@@ -153,7 +149,6 @@ jobs:
           D_PT1500_H10: ${{ inputs.dev_pt1500_h10 }}
           D_PT1500_H01: ${{ inputs.dev_pt1500_h01 }}
           D_PT1570_H10_CU: ${{ inputs.dev_pt1570_h10_cu }}
-          D_PT1570_H10_CT: ${{ inputs.dev_pt1570_h10_ct }}
           D_PT1570_R10: ${{ inputs.dev_pt1570_r10 }}
           D_TYFZA1_4GE: ${{ inputs.dev_tyfza1_4ge }}
           D_TYFZA1_2P5G_ASIC: ${{ inputs.dev_tyfza1_2p5g_asic }}
@@ -166,7 +161,6 @@ jobs:
             {"key":"pt1500-h10","profile":"youhua_pt1500_h10_2p5g","name":"PT1500-H10-2.5G","src":"both"},
             {"key":"pt1500-h01","profile":"youhua_pt1500_h01_2p5g","name":"PT1500-H01-2.5G","src":"both"},
             {"key":"pt1570-h10-cu","profile":"youhua_pt1570_h10_cu_2p5g","name":"PT1570-H10-CU-2.5G","src":"both"},
-            {"key":"pt1570-h10-ct","profile":"youhua_pt1570_h10_ct_2p5g","name":"PT1570-H10-CT-2.5G","src":"both"},
             {"key":"pt1570-r10","profile":"youhua_pt1570_r10_4ge","name":"PT1570-R10-4GE","src":"both"},
             {"key":"tyfza1-4ge","profile":"tianyi_tyfza1_4ge","name":"TYFZA1-4GE","src":"both"},
             {"key":"tyfza1-2p5g-asic","profile":"tianyi_tyfza1_2p5g_asic","name":"TYFZA1-2.5G-ASIC","src":"both"},
@@ -187,7 +181,6 @@ jobs:
             [ "$D_PT1500_H10" = "true" ]      && KEYS="$KEYS pt1500-h10"
             [ "$D_PT1500_H01" = "true" ]      && KEYS="$KEYS pt1500-h01"
             [ "$D_PT1570_H10_CU" = "true" ]   && KEYS="$KEYS pt1570-h10-cu"
-            [ "$D_PT1570_H10_CT" = "true" ]   && KEYS="$KEYS pt1570-h10-ct"
             [ "$D_PT1570_R10" = "true" ]      && KEYS="$KEYS pt1570-r10"
             [ "$D_TYFZA1_4GE" = "true" ]      && KEYS="$KEYS tyfza1-4ge"
             [ "$D_TYFZA1_2P5G_ASIC" = "true" ]&& KEYS="$KEYS tyfza1-2p5g-asic"
@@ -306,40 +299,26 @@ jobs:
           cd "$CACHE_ROOT"
           SAFE_REF=$(printf '%s' "$UPSTREAM_REF" | tr -c 'A-Za-z0-9._-' '-')
           COMMIT=$(git rev-parse --short HEAD)
-          TC_KEY="rtl9617c-tc-${SOURCE_SLUG}-${SAFE_REF}-${COMMIT}"
-          # ccache 按源码+分支共享，不按机型拆分；不同机型共用同一份缓存，
-          # 每次运行仍用 run_id.attempt 生成唯一保存 key。
-          CC_KEY="rtl9617c-cc-${SOURCE_SLUG}-${SAFE_REF}"
-          echo "tc-key=${TC_KEY}" >> "$GITHUB_OUTPUT"
-          echo "tc-restore=rtl9617c-tc-${SOURCE_SLUG}-${SAFE_REF}-" >> "$GITHUB_OUTPUT"
-          echo "cc-key=${CC_KEY}" >> "$GITHUB_OUTPUT"
+          KEY="rtl9617c-${SOURCE_SLUG}-${SAFE_REF}-${COMMIT}"
+          echo "key=${KEY}" >> "$GITHUB_OUTPUT"
+          echo "restore=rtl9617c-${SOURCE_SLUG}-${SAFE_REF}-" >> "$GITHUB_OUTPUT"
           echo "dl-key=rtl9617c-${SOURCE_SLUG}-dl-${SAFE_REF}-$(date +%Y%W)" >> "$GITHUB_OUTPUT"
           echo "dl-restore=rtl9617c-${SOURCE_SLUG}-dl-${SAFE_REF}-" >> "$GITHUB_OUTPUT"
           echo "safe_ref=${SAFE_REF}" >> "$GITHUB_OUTPUT"
           echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
-          echo "工具链缓存键: ${TC_KEY}"
-          echo "ccache 缓存前缀: ${CC_KEY}"
+          echo "缓存键: ${KEY}"
 
-      - name: Restore toolchain cache
-        id: tc-restore
+      - name: Restore build cache
+        id: cache-restore
         if: ${{ env.IGNORE_CACHE != 'true' }}
         uses: actions/cache/restore@v5
         with:
-          key: ${{ steps.cache-key.outputs.tc-key }}
-          restore-keys: ${{ steps.cache-key.outputs.tc-restore }}
+          key: ${{ steps.cache-key.outputs.key }}
+          restore-keys: ${{ steps.cache-key.outputs.restore }}
           path: |
+            ${{ env.CACHE_ROOT }}/.ccache
             ${{ env.CACHE_ROOT }}/staging_dir/host*
             ${{ env.CACHE_ROOT }}/staging_dir/tool*
-
-      - name: Restore ccache
-        id: cc-restore
-        if: ${{ env.IGNORE_CACHE != 'true' }}
-        uses: actions/cache/restore@v5
-        with:
-          # 每次运行使用唯一主键，靠 restore-keys 按机型匹配最近一次 ccache
-          key: ${{ steps.cache-key.outputs.cc-key }}.${{ github.run_id }}.${{ github.run_attempt }}
-          restore-keys: ${{ steps.cache-key.outputs.cc-key }}.
-          path: ${{ env.CACHE_ROOT }}/.ccache
 
       - name: Restore dl cache
         id: dl-restore
@@ -350,28 +329,37 @@ jobs:
           restore-keys: ${{ steps.cache-key.outputs.dl-restore }}
           path: ${{ env.CACHE_ROOT }}/dl
 
-      # 恢复后让 make 认账：刷新非 target 的 stamp、写 tmp/.build，并按
-      # 工具链指纹决定 compile 戳去留。漏这步 make 会重编工具链，日志却
-      # 显示 Cache restored —— 假命中。脚本比对缓存指纹与当前源码：一致就
-      # 保留戳跳过重编（即使前缀回退命中旧 commit）；变化才删戳重编。
-      # 脚本输出的 need_rebuild 供下面下载/重编步骤判断是否真的需要编译。
       - name: Prepare restored cache
-        id: cache-prep
-        if: ${{ steps.tc-restore.outputs.cache-matched-key != '' || steps.cc-restore.outputs.cache-matched-key != '' }}
-        env:
-          # 精确命中 = 这份工具链缓存就是当前提交编的；前缀回退不算。
-          # 仅当缓存里没有指纹文件（旧缓存）时才会用到这个值。
-          CACHE_EXACT: ${{ steps.tc-restore.outputs.cache-hit == 'true' && 'true' || 'false' }}
+        if: ${{ steps.cache-restore.outputs.cache-matched-key != '' }}
         run: |
-          echo "工具链缓存来源: ${{ steps.tc-restore.outputs.cache-matched-key }} (精确命中: ${CACHE_EXACT})"
-          echo "ccache 缓存来源: ${{ steps.cc-restore.outputs.cache-matched-key }}"
-          bash "$GITHUB_WORKSPACE/scripts/cache-stamps.sh" prepare "$CACHE_ROOT"
+          cd "$CACHE_ROOT"
+          mkdir -p tmp
+          echo 1 > tmp/.build
+          echo "缓存来源: ${{ steps.cache-restore.outputs.cache-matched-key }}"
 
       - name: Update & install feeds
         run: |
           cd "$CACHE_ROOT"
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+
+      # ImmortalWrt 源锁定的 packages@7a34fbb3 把 rust 的 llvm.download-ci-llvm
+      # 设为 true，bootstrap 会去 ci-artifacts.rust-lang.org 拉已删除的预编译
+      # LLVM（rust-dev-1.96.1... -> 404），导致 host rust 编译失败。强制改 false。
+      # 两套源均安全：已是 false 的不动；文件不存在则跳过。
+      - name: Fix rust host build (disable CI LLVM download)
+        run: |
+          set -euo pipefail
+          cd "$CACHE_ROOT"
+          found=0
+          while IFS= read -r mk; do
+            found=1
+            sed -i 's/llvm\.download-ci-llvm=true/llvm.download-ci-llvm=false/g' "$mk"
+            echo "patched: $mk -> download-ci-llvm=false"
+          done < <(find feeds package -path '*/lang/rust/Makefile' -type f 2>/dev/null)
+          if [ "$found" = "0" ]; then
+            echo "::warning::未找到 rust Makefile，跳过（本次可能不需要 rust）"
+          fi
 
       - name: Pull optional plugins (diy-part1.sh)
         env:
@@ -398,16 +386,9 @@ jobs:
           cd "$CACHE_ROOT"
           bash "$GITHUB_WORKSPACE/scripts/defconfig.sh" "$PWD"
 
-      # 注意：cache-hit 仅在精确 key（含上游 commit）命中时才为 true。上游每次新提交
-      # 都会让精确 key 失配，只能靠 restore-keys 前缀回退命中旧缓存——此时 cache-hit
-      # 为 false 但 cache-matched-key 非空。若用 cache-hit 判断，就会在缓存已恢复的情况下
-      # 每次都白编一遍 tools/toolchain。因此改用 cache-matched-key 判断是否恢复到了缓存。
-      # need_rebuild=true 表示缓存虽恢复但工具链指纹对不上（上游改了
-      # tools/toolchain），此时也必须走下载/重编，不能只靠旧缓存。
       - name: Download toolchain sources
         if: >-
-          ${{ env.IGNORE_CACHE == 'true' || steps.tc-restore.outputs.cache-matched-key == '' ||
-              steps.cache-prep.outputs.need_rebuild == 'true' }}
+          ${{ env.IGNORE_CACHE == 'true' || steps.cache-restore.outputs.cache-matched-key == '' }}
         run: |
           cd "$CACHE_ROOT"
           for i in 1 2 3; do
@@ -424,28 +405,22 @@ jobs:
       - name: Build tools & toolchain
         id: toolchain
         if: >-
-          ${{ env.IGNORE_CACHE == 'true' || steps.tc-restore.outputs.cache-matched-key == '' ||
-              steps.cache-prep.outputs.need_rebuild == 'true' }}
+          ${{ env.IGNORE_CACHE == 'true' || steps.cache-restore.outputs.cache-matched-key == '' }}
         run: |
           cd "$CACHE_ROOT"
           make tools/install -j"$(nproc)" || make tools/install -j1 V=s
           make toolchain/install -j"$(nproc)" || make toolchain/install -j1 V=s
           mkdir -p tmp && echo 1 > tmp/.build
-          # 写下这份工具链对应的源码指纹：后续即使前缀回退命中旧缓存，
-          # 只要 tools/toolchain 构建输入没变就能凭它安全跳过重编。
-          bash "$GITHUB_WORKSPACE/scripts/cache-stamps.sh" fingerprint "$CACHE_ROOT"
-          # 立刻冻一次 build_dir 的 host 戳：后面固件编译最长数小时，
-          # 中途超时被 cancel 就攒不到 target 阶段带出的 hostpkg 戳了。
-          bash "$GITHUB_WORKSPACE/scripts/cache-stamps.sh" freeze "$CACHE_ROOT" || true
 
-      - name: Save toolchain cache
+      - name: Save build cache (right after toolchain)
         if: >-
-          ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.tc-restore.outputs.cache-hit != 'true' }}
+          ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         continue-on-error: true
         with:
-          key: ${{ steps.cache-key.outputs.tc-key }}
+          key: ${{ steps.cache-key.outputs.key }}-early
           path: |
+            ${{ env.CACHE_ROOT }}/.ccache
             ${{ env.CACHE_ROOT }}/staging_dir/host*
             ${{ env.CACHE_ROOT }}/staging_dir/tool*
 
@@ -467,29 +442,6 @@ jobs:
         with:
           key: ${{ steps.cache-key.outputs.dl-key }}
           path: ${{ env.CACHE_ROOT }}/dl
-
-      # ccache 补装：缓存命中时 tools/install 被跳过，若那份旧缓存没编过
-      # ccache host 工具，CONFIG_CCACHE=y 下 rules.mk 的 TARGET_CC 会 Error 127。
-      # 检测到缺失就补编，补编失败则自动关掉 ccache，保证固件编译不被卡死。
-      - name: Setup ccache (opt-in)
-        if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
-        run: |
-          cd "$CACHE_ROOT"
-          if grep -q '^CONFIG_CCACHE=y' .config; then
-            if [ -x staging_dir/host/bin/ccache ]; then
-              echo "ccache 就绪: $(staging_dir/host/bin/ccache --version | head -1)"
-              exit 0
-            fi
-            echo "::warning::缓存里缺 ccache host 工具，尝试补装 tools/ccache ..."
-            if make tools/ccache/install -j"$(nproc)"; then
-              echo "ccache 补装成功: $(staging_dir/host/bin/ccache --version | head -1)"
-            else
-              echo "::warning::tools/ccache 补装失败，关闭 ccache 继续编译（本次无 C 缓存加速）"
-              sed -i 's/^CONFIG_CCACHE=y/# CONFIG_CCACHE is not set/' .config
-            fi
-          else
-            echo "ccache 未在 .config 启用，跳过"
-          fi
 
       - name: Compile firmware
         id: compile
@@ -550,21 +502,24 @@ jobs:
           echo "FILE_DATE=_$(date '+%Y%m%d%H%M')" >> "$GITHUB_ENV"
 
       - name: Upload build logs on failure
-        if: ${{ always() && !success() }}
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: build-logs-${{ matrix.key }}-${{ github.run_id }}
           path: build-logs/
           if-no-files-found: ignore
 
-      - name: Save ccache
+      - name: Save build cache
         if: >-
-          ${{ !cancelled() && (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') }}
+          ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         continue-on-error: true
         with:
-          key: ${{ steps.cache-key.outputs.cc-key }}.${{ github.run_id }}.${{ github.run_attempt }}
-          path: ${{ env.CACHE_ROOT }}/.ccache
+          key: ${{ steps.cache-key.outputs.key }}-final
+          path: |
+            ${{ env.CACHE_ROOT }}/.ccache
+            ${{ env.CACHE_ROOT }}/staging_dir/host*
+            ${{ env.CACHE_ROOT }}/staging_dir/tool*
 
       - name: Organize firmware
         id: organize
@@ -583,12 +538,12 @@ jobs:
           NOW=$(date '+%Y-%m-%d %H:%M:%S')
           DATE_PART=${NOW%% *}
           TIME_PART=${NOW#* }
-          TS="${DATE_PART}_${TIME_PART//:/}"
+          TS="${DATE_PART}_${TIME_PART//:/}(Shanghai)"
           echo "FW_TS=${TS}" >> "$GITHUB_ENV"
           for f in *.itb; do
             [ -f "$f" ] || continue
             case "$f" in
-              *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].itb) continue ;;
+              *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*Shanghai*) continue ;;
             esac
             mv -f -- "$f" "${f%.itb}-${TS}.itb"
             echo "  $f -> ${f%.itb}-${TS}.itb"
