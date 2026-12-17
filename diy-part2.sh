@@ -5,7 +5,7 @@
 #   1a) 主机名 = 机型名（去掉 4GE / 2P5G / CU / CT 后缀）
 #   2) 固件版本只追加构建时间
 #   4) LuCI 默认语言 zh_cn（翻译包只注册语言选项，不会自动切换）
-#   5) WiFi 首次开机默认启用（编译期补丁，2bis 段）
+#   5) WiFi 首次开机默认关闭（WIFI_FIRST_BOOT=off，fork 默认；=on 恢复上游启用行为，2bis 段）
 #
 # 注：面板 LED（PON/WiFi/USB/FXS）、机身按钮（reset/rfkill/lights_toggle/WPS）
 #     均由上游 DTS + base-files（rc.button、rc.wps）+ rtl9617c-pon-control 的
@@ -175,15 +175,26 @@ fi
 #   - crysister/rtl9617c-immortalwrt (master)：已是 disabled='0'（无需改）。
 #   编译期统一改成 '0'：全新配置首次开机即带出启用的 AP，跟源码无关。
 DETECT_UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+# lonelylose fork: WIFI_FIRST_BOOT=off（默认）时反过来把首次开机 WiFi 关掉。
+#   上游默认 SSID "ImmortalWrt" 且 encryption=none，本机当主路由用，
+#   首次开机不能带出一个桥到 LAN 的开放热点；需要时登录后再配 SSID/密码并启用。
+WIFI_FIRST_BOOT="${WIFI_FIRST_BOOT:-off}"
 if [ -f "$DETECT_UC" ]; then
-  if grep -qF "disabled='\${defaults ? 0 : 1}'" "$DETECT_UC"; then
+  if [ "$WIFI_FIRST_BOOT" = off ]; then
+    sed -i "s/disabled='\${defaults ? 0 : 1}'/disabled='1'/; s/\(set \${si}\.disabled=\)'0'/\1'1'/" "$DETECT_UC"
+    if grep -qF "disabled='0'" "$DETECT_UC"; then
+      echo "::error::$DETECT_UC 仍含 disabled='0'，WiFi 默认关闭补丁未生效" >&2
+      exit 1
+    fi
+    echo "✅ WiFi 首次开机默认关闭：$DETECT_UC disabled -> 1"
+  elif grep -qF "disabled='\${defaults ? 0 : 1}'" "$DETECT_UC"; then
     sed -i "s/disabled='\${defaults ? 0 : 1}'/disabled='0'/" "$DETECT_UC"
     echo "✅ WiFi 首次开机启用：$DETECT_UC disabled -> 0"
   else
     echo "✅ WiFi 首次开机启用：$DETECT_UC 已是 disabled=0，无需修改"
   fi
 else
-  echo "::warning::未找到 $DETECT_UC，跳过编译期 WiFi 启用补丁"
+  echo "::warning::未找到 $DETECT_UC，跳过编译期 WiFi 默认值补丁"
 fi
 
 # 3. 固件版本信息：只追加构建时间（不带作者）
