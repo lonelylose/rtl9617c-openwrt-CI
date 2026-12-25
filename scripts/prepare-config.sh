@@ -15,8 +15,8 @@ DEVICE="$ROOT/configs/${PROFILE}.config"
 cat "$COMMON" "$DEVICE" > "$SRC/.config"
 
 # Keep exactly one device profile selected
-sed -i '/^CONFIG_TARGET_rtl9617c_generic_DEVICE_.*=/d' "$SRC/.config"
-echo "CONFIG_TARGET_rtl9617c_generic_DEVICE_${PROFILE}=y" >> "$SRC/.config"
+sed -i '/^CONFIG_TARGET_taurus_generic_DEVICE_.*=/d' "$SRC/.config"
+echo "CONFIG_TARGET_taurus_generic_DEVICE_${PROFILE}=y" >> "$SRC/.config"
 
 # Extra patches: relative paths under patches/ mirror the upstream source tree
 if [ -d "$ROOT/patches" ]; then

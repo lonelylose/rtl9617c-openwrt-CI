@@ -279,6 +279,12 @@ jobs:
             exit 1
           fi
           echo "Rust target 就绪: $TARGET ($SYSROOT)"
+          # From lu-1991 b3171e7d: use this cargo for pon-control, not a stale staging_dir one (E0463)
+          CARGO_BIN="$(dirname "$RUSTUP_BIN")/cargo"
+          [ -x "$CARGO_BIN" ] || CARGO_BIN=$(command -v cargo)
+          test -d "$("$(dirname "$CARGO_BIN")/rustc" --print sysroot)/lib/rustlib/$TARGET/lib"
+          echo "RTL9617C_CARGO=$CARGO_BIN" >> "$GITHUB_ENV"
+          echo "RTL9617C_USE_HOST_RUST=0" >> "$GITHUB_ENV"
 
       - name: Clone upstream source
         run: |
@@ -340,6 +346,11 @@ jobs:
       - name: Update & install feeds
         run: |
           cd "$CACHE_ROOT"
+          # Pin the vendor feeds to the commits upstream release taurus-2026.12.24-2327 was built from
+          sed -i \
+            -e 's|\(rtl9617c-packages\.git\);main|\1^5649317d6445039001bf9888c6fa866db126023c|' \
+            -e 's|\(rtl9617c-toys\.git\);main|\1^c99f6fc2483d2eeb0ddbe014b9391a733682df81|' feeds.conf.default
+          grep -c -E 'rtl9617c-(packages|toys)\.git\^' feeds.conf.default | grep -qx 2
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -483,7 +494,7 @@ jobs:
           fi
 
           # 必须真正产出 sysupgrade.itb 才算成功；仅有 buildinfo 文件是编译失败
-          FIRMWARE_DIR=bin/targets/rtl9617c/generic
+          FIRMWARE_DIR=bin/targets/taurus/generic
           ITB_COUNT=$(find "$FIRMWARE_DIR" -maxdepth 1 -name '*.itb' -type f 2>/dev/null | wc -l)
           if [ "$ITB_COUNT" -lt 1 ]; then
             echo "::group::失败定位"
@@ -525,7 +536,7 @@ jobs:
         id: organize
         if: ${{ steps.compile.outputs.status == 'success' }}
         run: |
-          cd "$CACHE_ROOT/bin/targets/rtl9617c/generic"
+          cd "$CACHE_ROOT/bin/targets/taurus/generic"
           rm -rf packages
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"

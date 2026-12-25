@@ -27,8 +27,8 @@ echo "=========================================="
 # 1. 首次开机生成的 /etc/config/system
 CFG="package/base-files/files/bin/config_generate"
 if [ -f "$CFG" ]; then
-  sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
-  sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
+  sed -i -E "s/(set system\.@system\[-1\]\.timezone=).*/\1'CST-8'/" "$CFG"
+  sed -i -E "s/(set system\.@system\[-1\]\.zonename=).*/\1'Asia\/Shanghai'/" "$CFG"
   echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
 else
   echo "::warning::未找到 $CFG，跳过"
